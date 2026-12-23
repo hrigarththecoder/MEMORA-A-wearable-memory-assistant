@@ -224,6 +224,10 @@
     if (!Storage.saveMemories(state.memories)) {
       showToast('Storage is full or unavailable — changes may only last this session.', { warn: true });
     }
+    refreshMemories();
+  }
+
+  function refreshMemories() {
     renderAllCounts();
     renderHome();
     renderTimeline();
@@ -257,7 +261,7 @@
       ellipse.setAttribute('rx', String(48 + i * 2.4));
       ellipse.setAttribute('ry', '76');
       ellipse.setAttribute('fill', 'none');
-      ellipse.setAttribute('stroke', i % 3 === 0 ? '#6ee7b7' : '#c9f39a');
+      ellipse.setAttribute('stroke', i % 3 === 0 ? '#65e4ff' : '#459bff');
       ellipse.setAttribute('stroke-opacity', String(0.16 + (i % 4) * 0.08));
       ellipse.setAttribute('stroke-width', '1');
       ellipse.setAttribute('transform', 'rotate(' + (i * 7.5) + ' 158 100)');
@@ -800,8 +804,7 @@
 
     errEl.classList.add('hidden');
     const saveBtn = $('#saveRecordingBtn');
-    saveBtn.disabled = true;
-    saveBtn.textContent = 'Saving…';
+    window.MemoraUI.busy(saveBtn, true);
 
     const audioId = Storage.uid('aud');
     try {
@@ -810,8 +813,7 @@
         duration: state.pendingAudio.duration
       });
     } catch (err) {
-      saveBtn.disabled = false;
-      saveBtn.textContent = 'Save recording';
+      window.MemoraUI.busy(saveBtn, false);
       errEl.textContent = 'Could not store audio in IndexedDB: ' + (err.message || 'storage unavailable');
       errEl.classList.remove('hidden');
       return;
@@ -831,13 +833,20 @@
       consentConfirmed: true
     };
 
-    state.memories.unshift(newMemory);
+    const next = window.MemoraUI.saveDraft(Storage, state.memories, newMemory, errEl);
+    if (!next) {
+      await Storage.deleteAudioRecord(audioId).catch(() => {
+        errEl.textContent += ' An unlinked audio copy may remain in browser storage.';
+      });
+      window.MemoraUI.busy(saveBtn, false);
+      return;
+    }
+    state.memories = next;
     clearPendingAudio();
     state.recorder.reset();
     $('#saveRecordingForm').reset();
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Save recording';
-    persistMemories();
+    window.MemoraUI.busy(saveBtn, false);
+    refreshMemories();
 
     showToast('Recording saved to your timeline', {
       actionLabel: 'View',
@@ -1259,9 +1268,11 @@
         duration: 0,
         consentConfirmed: false
       };
-      state.memories.unshift(newMem);
+      const next = window.MemoraUI.saveDraft(Storage, state.memories, newMem, errEl);
+      if (!next) return;
+      state.memories = next;
       $('#addMemoryDialog').close();
-      persistMemories();
+      refreshMemories();
       showToast('Memory saved', {
         actionLabel: 'Timeline',
         onAction: () => navigateTo('timeline')

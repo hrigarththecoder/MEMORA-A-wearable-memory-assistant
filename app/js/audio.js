@@ -174,11 +174,11 @@
         const y = centerY - barH / 2;
 
         if (this.mode === 'recording') {
-          ctx.fillStyle = i % 2 === 0 ? '#c9f39a' : '#6ee7b7';
+          ctx.fillStyle = i % 2 === 0 ? '#459bff' : '#65e4ff';
         } else if (this.mode === 'paused') {
           ctx.fillStyle = 'rgba(250, 204, 21, 0.72)';
         } else {
-          ctx.fillStyle = 'rgba(167, 243, 208, 0.42)';
+          ctx.fillStyle = 'rgba(101, 228, 255, 0.42)';
         }
 
         const r = Math.min(barWidth / 2, barH / 2);
