@@ -1,119 +1,634 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MEMORA · Memory timeline</title>
-<style>
-*{box-sizing:border-box}
-body{background:#f5f6f1;color:#183833;font:16px/1.5 system-ui;margin:0}
-main{max-width:840px;margin:auto;padding:24px 5% 50px;box-sizing:content-box}
-header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{font-weight:800;letter-spacing:3px;margin-bottom:24px}
-small,time{font-size:13px;color:#516861;letter-spacing:0;font-weight:500}
-header b{color:#107666;font-size:24px}
-section{background:radial-gradient(circle at 85% 20%,#296d5b,transparent 55%),#103d36;color:white;border-radius:24px;padding:32px;position:relative;overflow:hidden}
-section div{z-index:1}
-svg{position:absolute;right:0;top:0;height:100%;width:45%}
-h1{font:normal clamp(32px,6vw,54px) Georgia;margin:6px 0 22px;letter-spacing:-1px}
-label{display:block;margin:12px 0 5px;font-weight:600}
-input,textarea,button,select,dialog,article{font:inherit;color:inherit;border:1px solid #d7e1da;border-radius:14px;background:white;padding:12px 16px}
-input,textarea,select{width:100%}
-button{cursor:pointer;font-weight:600}
-button:hover{filter:brightness(.94)}
-section button,button[type=submit]{background:#c9f39a;color:#123a32;border:none}
-nav{display:flex;gap:8px;margin:20px 0 28px}
-nav button{white-space:nowrap}
-[aria-pressed=true]{background:#164d42;color:white}
-article{align-items:flex-start;margin:12px 0;padding:20px;gap:5px}
-article div{min-width:0;overflow-wrap:anywhere}
-article button{padding:6px 10px;border:none;color:#186050}
-h2,h3,p{margin:5px 0}
-p{white-space:pre-wrap;color:#405953}
-strong{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#146556;margin-right:10px}
-dialog{width:min(92%,430px);padding:24px}
-dialog::backdrop{background:#102e2877}
-footer{margin-top:16px}
-@media(max-width:560px){section{padding:22px}svg{opacity:.3}nav{flex-wrap:wrap}article{flex-wrap:wrap}article div{width:100%}article button{margin-top:8px}header{letter-spacing:1px}}
-</style>
-<main>
-<header><span><b>◉</b> MEMORA</span><small id="status">Saved on this device</small></header>
-<section>
-<svg viewBox="0 0 300 200" aria-hidden="true"></svg>
-<div>Personal notebook<h1>Memory timeline</h1><button id="add">＋ Add memory</button></div>
-</section>
-<nav><input type="search" placeholder="Search your memories…" aria-label="Search memories"><button id="saved" aria-pressed="false">★ Starred</button></nav>
-<footer><h2>Timeline</h2><small id="count" aria-live="polite"></small></footer>
-<div id="list"></div>
-<small>Sample entries are marked Demo. Personal notes stay in this browser.</small>
-<dialog>
-<form>
-<h2>New memory</h2>
-<label for="title">Title</label><input id="title" required maxlength="90" placeholder="Python lecture">
-<label for="category">Category</label><select id="category"><option>Lecture</option><option>Meeting</option><option>Personal</option></select>
-<label for="note">What do you want to remember?</label>
-<textarea id="note" rows="4" required placeholder="The report is due Friday…"></textarea>
-<footer><button type="button" id="cancel">Cancel</button><button type="submit">Save memory</button></footer>
-</form>
-</dialog>
-</main>
-<script>
-const $ = selector => document.querySelector(selector);
-for(let i=0;i<26;i++){
-  const ring=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
-  for(const [k,v] of Object.entries({cx:165,cy:100,rx:52+i*2,ry:76,fill:'none',stroke:'#cdfaab','stroke-opacity':.55,transform:'rotate('+i*7+' 155 100)'})) ring.setAttribute(k,v);
-  $('svg').append(ring);
-}
-const key='memora.v1';
-let entries=[
- {title:'Python assignment',category:'Lecture',note:'Report due Friday. The demo is still on Monday.',star:true},
- {title:'APEX design review',category:'Meeting',note:'Test the race map on a smaller phone before the next demo.'},
- {title:'A thought for the commute',category:'Personal',note:'Sketch a magnetic clip for the MEMORA prototype.'}
-].map((item,i)=>({...item,demo:true,date:Date.now()-(i+1)*3600000}));
-function warn(){ $('#status').textContent='Session only · saving unavailable' }
-try{entries=JSON.parse(localStorage.getItem(key))??entries}catch{warn()}
-function persist(){
-  try{localStorage.setItem(key,JSON.stringify(entries))}catch{warn()}
-  render();
-}
-let starred=false;
-function render(){
-  const query=$('input').value.trim().toLowerCase();
-  const matches=entries.filter(e=>(!starred||e.star)&&[e.title,e.category,e.note].join(' ').toLowerCase().includes(query));
-  $('#count').textContent=matches.length+' of '+entries.length;
-  $('#list').textContent=matches.length?'':entries.length?'No matches. Try changing your filters.':'Add your first memory above.';
-  for(const e of matches){
-    const card=document.createElement('article');
-    card.innerHTML='<div><strong></strong><time></time><h3></h3><p></p></div><button></button><button>Delete</button>';
-    const [category,time,title,note,star,remove]=card.querySelectorAll('strong,time,h3,p,button');
-    category.textContent=e.category+(e.demo?' · Demo':'');
-    time.textContent=new Date(e.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
-    title.textContent=e.title;
-    note.textContent=e.note;
-    star.textContent=e.star?'★ Unstar':'☆ Star';
-    star.onclick=()=>{e.star=!e.star;persist()};
-    remove.onclick=()=>{if(confirm('Delete “'+e.title+'”?')){entries=entries.filter(item=>item!==e);persist()}};
-    $('#list').append(card);
-  }
-}
-$('input').oninput=render;
-$('#saved').onclick=()=>{
-  starred=!starred;
-  $('#saved').setAttribute('aria-pressed',starred);
-  render();
-};
-$('#add').onclick=()=>$('dialog').showModal();
-$('#cancel').onclick=()=>$('dialog').close();
-$('form').onsubmit=event=>{
-  event.preventDefault();
-  const title=$('#title').value.trim(),note=$('#note').value.trim();
-  if(!title||!note)return alert('Enter a title and a note.');
-  entries.unshift({title,note,category:$('#category').value,date:Date.now()});
-  $('input').value='';
-  if(starred)$('#saved').click();
-  $('form').reset();
-  $('dialog').close();
-  persist();
-};
-render();
-</script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c2e28">
+  <title>MEMORA — Wearable Memory Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <button type="button" class="brand" data-goto="home" aria-label="MEMORA Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="10" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.45"/>
+            <ellipse cx="14" cy="14" rx="10" ry="4.5" transform="rotate(-32 14 14)" stroke="currentColor" stroke-width="1.8"/>
+            <ellipse cx="14" cy="14" rx="10" ry="4.5" transform="rotate(32 14 14)" stroke="#6ee7b7" stroke-width="1.6"/>
+            <circle cx="14" cy="14" r="2.6" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">
+          <strong>MEMORA</strong>
+          <span>Wearable Memory Assistant</span>
+        </span>
+      </button>
+
+      <div class="topbar-actions">
+        <button type="button" class="device-pill" id="topDevicePill" title="Simulated MEMORA wearable connection status">
+          <span class="status-dot" id="topDeviceDot"></span>
+          <span class="device-label" id="topDeviceLabel">Connected · 84%</span>
+        </button>
+        <button type="button" class="icon-btn" id="settingsBtn" aria-label="Preferences">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- =========================================================
+           SCREEN 1: HOME DASHBOARD
+           ========================================================= -->
+      <section class="screen active" data-screen="home" aria-label="Home Dashboard">
+        <div class="home-grid">
+          <div class="home-top-grid">
+            <!-- Hero Card -->
+            <div class="hero-card">
+              <svg class="hero-rings" id="heroRingsSvg" viewBox="0 0 300 200" aria-hidden="true"></svg>
+
+              <div class="hero-top">
+                <div class="hero-greeting">
+                  <span class="hero-date" id="homeDate">Today</span>
+                  <h1 class="hero-title" id="homeGreeting">Good evening, Hrigarth</h1>
+                  <p class="hero-copy">Capture important conversations with consent, revisit key moments, and stay ahead of commitments — all stored privately on this device.</p>
+                </div>
+              </div>
+
+              <div class="hero-bottom">
+                <div class="record-orb-wrap">
+                  <button type="button" class="record-orb" data-goto="record" aria-label="Open recording studio">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="2" width="6" height="12" rx="3"/>
+                      <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+                      <path d="M12 19v3"/>
+                    </svg>
+                    <span>Record</span>
+                  </button>
+                  <div class="record-orb-meta">
+                    <strong>Start capture</strong>
+                    <span>Consent-gated voice note</span>
+                  </div>
+                </div>
+
+                <div class="hero-actions">
+                  <button type="button" class="btn btn-hero-ghost" id="homeAddNoteBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Quick note
+                  </button>
+                  <button type="button" class="btn btn-hero-ghost" data-goto="ask">
+                    Ask MEMORA
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Summary Stats -->
+            <div class="stats-grid">
+              <button type="button" class="stat-card" data-goto="timeline" aria-label="View all saved memories">
+                <div class="stat-head">
+                  <span class="stat-label">Total Memories</span>
+                  <span class="stat-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    </svg>
+                  </span>
+                </div>
+                <span class="stat-value" id="statTotalMemories">0</span>
+                <span class="stat-foot" id="statMemoriesFoot">0 starred · 0 audio</span>
+              </button>
+
+              <button type="button" class="stat-card" data-goto="reminders" aria-label="View pending reminders">
+                <div class="stat-head">
+                  <span class="stat-label">Pending Reminders</span>
+                  <span class="stat-icon warn" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                  </span>
+                </div>
+                <span class="stat-value" id="statPendingReminders">0</span>
+                <span class="stat-foot" id="statRemindersFoot">All caught up</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Wearable Status Strip -->
+          <div class="card wearable-card">
+            <div class="wearable-info">
+              <div class="wearable-icon" id="wearableIconBox" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="4" width="12" height="16" rx="6"/>
+                  <circle cx="12" cy="10" r="2"/>
+                  <path d="M9 15h6"/>
+                </svg>
+              </div>
+              <div>
+                <div class="wearable-title" id="wearableStatusTitle">MEMORA Clip · Connected</div>
+                <div class="wearable-meta" id="wearableStatusMeta">Battery 84% · Simulated link</div>
+              </div>
+            </div>
+            <div class="wearable-controls">
+              <button type="button" class="btn btn-secondary btn-sm" id="wearableSyncBtn">Sync now</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="wearableToggleBtn">Disconnect</button>
+            </div>
+          </div>
+
+          <!-- Recent Memories -->
+          <div>
+            <div class="section-row">
+              <h2>Recent memories</h2>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto="timeline">
+                See timeline →
+              </button>
+            </div>
+            <div class="recent-list" id="recentMemoriesList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 2: MEMORY TIMELINE
+           ========================================================= -->
+      <section class="screen" data-screen="timeline" aria-label="Memory Timeline">
+        <div class="screen-header">
+          <div>
+            <span class="eyebrow">Chronological Archive</span>
+            <h1 class="screen-title">Memory timeline</h1>
+            <p class="screen-subtitle">Search lectures, meetings, and personal conversations saved on this device.</p>
+          </div>
+          <button type="button" class="btn btn-dark" id="timelineAddNoteBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Add memory
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-desktop-row">
+            <div class="search-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="M21 21l-4.3-4.3"/>
+              </svg>
+              <input type="search" class="search-input" id="timelineSearchInput" placeholder="Search titles, notes, or categories…" aria-label="Search memories">
+              <button type="button" class="search-clear hidden" id="timelineSearchClear" aria-label="Clear search">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-row" role="toolbar" aria-label="Filter memories">
+            <button type="button" class="filter-pill" data-filter-cat="All" aria-pressed="true">All</button>
+            <button type="button" class="filter-pill" data-filter-cat="Lecture" aria-pressed="false">Lectures</button>
+            <button type="button" class="filter-pill" data-filter-cat="Meeting" aria-pressed="false">Meetings</button>
+            <button type="button" class="filter-pill" data-filter-cat="Personal" aria-pressed="false">Personal</button>
+            <button type="button" class="filter-pill" id="filterStarredBtn" aria-pressed="false">★ Starred</button>
+          </div>
+        </div>
+
+        <div class="timeline-meta">
+          <span id="timelineCount" aria-live="polite">0 memories</span>
+          <span>Tap any card to view details & play audio</span>
+        </div>
+
+        <div id="timelineList"></div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 3: RECORDING STUDIO
+           ========================================================= -->
+      <section class="screen" data-screen="record" aria-label="Recording Studio">
+        <div class="screen-header">
+          <div>
+            <span class="eyebrow">Consent-First Capture</span>
+            <h1 class="screen-title">Record a moment</h1>
+            <p class="screen-subtitle">Audio is recorded with your browser microphone and stored privately in IndexedDB.</p>
+          </div>
+        </div>
+
+        <div class="record-layout">
+          <!-- Studio Card -->
+          <div class="studio-card">
+            <div class="studio-state-pill" id="studioStatePill">
+              <span class="rec-dot"></span>
+              <span id="studioStateText">Ready to capture</span>
+            </div>
+
+            <div class="timer-display" id="recTimer" aria-live="off">00:00</div>
+
+            <div class="waveform-shell">
+              <canvas id="waveformCanvas" aria-label="Live audio waveform"></canvas>
+            </div>
+
+            <!-- Consent Confirmation -->
+            <label class="consent-card" id="consentCard" for="consentCheckbox">
+              <input type="checkbox" id="consentCheckbox">
+              <span class="consent-text">
+                <strong>Participant consent confirmed</strong>
+                <span>Everyone being recorded knows this conversation is being captured for personal memory recall.</span>
+              </span>
+            </label>
+
+            <!-- Mic Error Banner -->
+            <div class="error-banner hidden" id="micErrorBanner" role="alert">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 8v4M12 16h.01"/>
+              </svg>
+              <div>
+                <strong id="micErrorTitle">Microphone unavailable</strong>
+                <p id="micErrorMessage">Permission was denied.</p>
+                <div class="error-banner-actions">
+                  <button type="button" class="btn btn-dark btn-sm" id="micRetryBtn">Try again</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="micWriteNoteBtn">Write a text note instead</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Transport Controls -->
+            <div class="transport-row">
+              <button type="button" class="transport-sub hidden" id="recPauseBtn">Pause</button>
+              <button type="button" class="transport-main" id="recMainBtn" aria-label="Start recording"></button>
+              <button type="button" class="transport-sub hidden" id="recResetBtn">Discard</button>
+            </div>
+
+            <p class="transport-hint" id="transportHint">Confirm participant consent above before recording.</p>
+          </div>
+
+          <!-- Right Panel: Info / Save Form -->
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card save-panel hidden" id="saveRecordingCard">
+              <div>
+                <span class="eyebrow">Review & Save</span>
+                <h2 style="font-size:20px;color:var(--forest-900);margin-top:4px;">Save recording</h2>
+              </div>
+
+              <div class="audio-preview-box">
+                <div class="audio-preview-head">
+                  <span>Audio playback preview</span>
+                  <span id="previewAudioMeta">00:00</span>
+                </div>
+                <audio id="previewAudioPlayer" controls preload="metadata"></audio>
+              </div>
+
+              <form id="saveRecordingForm" class="save-panel" novalidate>
+                <div class="field">
+                  <label for="recTitleInput">Recording title</label>
+                  <input type="text" id="recTitleInput" maxlength="90" placeholder="e.g. Biology lecture — cell division" required>
+                </div>
+
+                <div class="field">
+                  <label for="recCategoryInput">Category</label>
+                  <select id="recCategoryInput">
+                    <option value="Lecture">Lecture</option>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Personal">Personal</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="recNoteInput">Key takeaways / notes (optional)</label>
+                  <textarea id="recNoteInput" rows="3" placeholder="Add keywords so Ask MEMORA can find this recording later…"></textarea>
+                </div>
+
+                <p class="form-error hidden" id="recSaveError" role="alert"></p>
+
+                <div class="form-actions">
+                  <button type="button" class="btn btn-secondary" id="discardRecordingBtn">Discard</button>
+                  <button type="submit" class="btn btn-primary" id="saveRecordingBtn">Save recording</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card" style="background:var(--mint-50);border-color:var(--mint-300);">
+              <span class="eyebrow">Privacy by design</span>
+              <h3 style="font-size:16px;color:var(--forest-900);margin-top:6px;">How MEMORA protects audio</h3>
+              <ul style="margin:10px 0 0;padding-left:18px;color:var(--ink-700);font-size:13.5px;display:grid;gap:6px;">
+                <li>Recording stays locked until participant consent is checked.</li>
+                <li>Audio clips are saved strictly inside this browser’s <strong>IndexedDB</strong>.</li>
+                <li>No audio is uploaded to any cloud server or paid API.</li>
+                <li>Add brief notes after recording to make keyword search instant.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 4: SMART REMINDERS
+           ========================================================= -->
+      <section class="screen" data-screen="reminders" aria-label="Smart Reminders">
+        <div class="screen-header">
+          <div>
+            <span class="eyebrow">Commitments & Deadlines</span>
+            <h1 class="screen-title">Smart reminders</h1>
+            <p class="screen-subtitle">Track deadlines captured from lectures and meetings. Overdue items are highlighted automatically.</p>
+          </div>
+        </div>
+
+        <div class="reminders-layout">
+          <!-- Create Form -->
+          <form class="card reminder-form-card" id="reminderForm" novalidate>
+            <div>
+              <span class="eyebrow">New Task</span>
+              <h2 style="font-size:19px;color:var(--forest-900);margin-top:3px;">Add reminder</h2>
+            </div>
+
+            <div class="field">
+              <label for="remTitleInput">What do you need to remember?</label>
+              <input type="text" id="remTitleInput" maxlength="100" placeholder="Submit Python report" required>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="remDateInput">Date</label>
+                <input type="date" id="remDateInput" required>
+              </div>
+              <div class="field">
+                <label for="remTimeInput">Time</label>
+                <input type="time" id="remTimeInput">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="remNoteInput">Context note (optional)</label>
+              <textarea id="remNoteInput" rows="2" placeholder="Link details, room number, or checklist…"></textarea>
+            </div>
+
+            <p class="form-error hidden" id="remFormError" role="alert"></p>
+
+            <button type="submit" class="btn btn-dark" style="width:100%;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Create reminder
+            </button>
+          </form>
+
+          <!-- Reminders List -->
+          <div>
+            <div class="reminder-summary-bar" id="remSummaryBar"></div>
+
+            <div class="filter-row" style="margin-bottom:14px;" role="toolbar" aria-label="Filter reminders">
+              <button type="button" class="filter-pill" data-rem-filter="All" aria-pressed="true">All</button>
+              <button type="button" class="filter-pill" data-rem-filter="Pending" aria-pressed="false">Pending</button>
+              <button type="button" class="filter-pill" data-rem-filter="Overdue" aria-pressed="false">Overdue</button>
+              <button type="button" class="filter-pill" data-rem-filter="Completed" aria-pressed="false">Completed</button>
+            </div>
+
+            <div class="reminder-list" id="reminderList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 5: ASK MEMORA
+           ========================================================= -->
+      <section class="screen" data-screen="ask" aria-label="Ask MEMORA">
+        <div class="screen-header">
+          <div>
+            <span class="eyebrow">Local Memory Recall</span>
+            <h1 class="screen-title">Ask MEMORA</h1>
+            <p class="screen-subtitle">Query your saved notes and jump directly to the original source memory.</p>
+          </div>
+          <span class="badge badge-local">Local keyword search · Not AI</span>
+        </div>
+
+        <div class="local-notice" role="note">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 16v-4M12 8h.01"/>
+          </svg>
+          <div>
+            <strong>Transparent local search mode</strong>
+            Ask MEMORA currently uses on-device keyword matching rather than an AI model. It only displays verified excerpts from your saved memories and never fabricates answers.
+          </div>
+        </div>
+
+        <div class="card ask-card">
+          <div class="ask-header">
+            <div class="ask-header-info">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>On-device search index</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearChatBtn">Clear chat</button>
+          </div>
+
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+
+          <div class="suggestions-row" aria-label="Suggested searches">
+            <button type="button" class="suggestion-chip" data-suggestion="What is due Friday?">What is due Friday?</button>
+            <button type="button" class="suggestion-chip" data-suggestion="APEX design review">APEX design review</button>
+            <button type="button" class="suggestion-chip" data-suggestion="magnetic clip">Magnetic clip</button>
+            <button type="button" class="suggestion-chip" data-suggestion="MEMS microphones">MEMS microphones</button>
+          </div>
+
+          <form class="chat-input-bar" id="askForm">
+            <input type="text" id="askInput" placeholder="Ask about a saved memory (e.g. Python deadline)…" aria-label="Ask MEMORA a question">
+            <button type="submit" class="btn btn-dark btn-sm">Search</button>
+          </form>
+        </div>
+      </section>
+
+      <p class="app-disclaimer">
+        MEMORA by Hrigarth Yadav · Sample entries are labelled <strong>Demo</strong>. Text memories and preferences are stored in <code>localStorage</code>; audio clips are stored in <code>IndexedDB</code>.
+      </p>
+    </main>
+  </div>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav" aria-label="Primary navigation">
+    <button type="button" class="nav-item active" data-nav="home" aria-current="page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 10.5L12 3l9 7.5"/>
+        <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/>
+      </svg>
+      <span>Home</span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="timeline" aria-current="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+      </svg>
+      <span>Timeline</span>
+    </button>
+
+    <button type="button" class="nav-item nav-record" data-nav="record" aria-current="false" aria-label="Record">
+      <span class="nav-record-circle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+          <path d="M12 19v3"/>
+        </svg>
+      </span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="reminders" aria-current="false">
+      <span class="nav-badge hidden" id="navReminderBadge">0</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4"/>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+      </svg>
+      <span>Reminders</span>
+    </button>
+
+    <button type="button" class="nav-item" data-nav="ask" aria-current="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span>Ask</span>
+    </button>
+  </nav>
+
+  <!-- Add Memory Modal -->
+  <dialog class="modal" id="addMemoryDialog" aria-labelledby="addMemoryTitle">
+    <form id="addMemoryForm" novalidate>
+      <div class="modal-header">
+        <h2 id="addMemoryTitle">New memory</h2>
+        <button type="button" class="icon-btn" id="addMemoryCloseBtn" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="newMemTitle">Title</label>
+          <input type="text" id="newMemTitle" maxlength="90" placeholder="Python lecture" required>
+        </div>
+        <div class="field">
+          <label for="newMemCategory">Category</label>
+          <select id="newMemCategory">
+            <option value="Lecture">Lecture</option>
+            <option value="Meeting">Meeting</option>
+            <option value="Personal">Personal</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="newMemNote">What do you want to remember?</label>
+          <textarea id="newMemNote" rows="4" placeholder="The report is due Friday…" required></textarea>
+        </div>
+        <p class="form-error hidden" id="addMemoryError" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="addMemoryCancelBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save memory</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Memory Detail Modal -->
+  <dialog class="modal" id="detailDialog" aria-labelledby="detailTitle">
+    <div class="modal-header">
+      <div style="min-width:0;">
+        <div class="memory-meta" id="detailBadges" style="margin-bottom:8px;"></div>
+        <h2 id="detailTitle" style="overflow-wrap:anywhere;">Memory detail</h2>
+        <p style="font-size:12.5px;color:var(--ink-500);margin-top:4px;" id="detailTimestamp"></p>
+      </div>
+      <button type="button" class="icon-btn" id="detailCloseBtn" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div id="detailViewPane" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="detail-audio hidden" id="detailAudioBox">
+          <div class="detail-audio-head">
+            <span>Recorded audio</span>
+            <span id="detailAudioMeta">Loading…</span>
+          </div>
+          <audio id="detailAudioPlayer" controls preload="metadata"></audio>
+        </div>
+        <div class="detail-note-text" id="detailNoteText"></div>
+      </div>
+
+      <div id="detailEditPane" class="hidden">
+        <form id="detailEditForm" style="display:flex;flex-direction:column;gap:12px;" novalidate>
+          <div class="field">
+            <label for="editMemTitle">Title</label>
+            <input type="text" id="editMemTitle" maxlength="90" required>
+          </div>
+          <div class="field">
+            <label for="editMemCategory">Category</label>
+            <select id="editMemCategory">
+              <option value="Lecture">Lecture</option>
+              <option value="Meeting">Meeting</option>
+              <option value="Personal">Personal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="editMemNote">Notes</label>
+            <textarea id="editMemNote" rows="5"></textarea>
+          </div>
+          <p class="form-error hidden" id="editMemError" role="alert"></p>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-footer" style="justify-content:space-between;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="detailStarBtn">Star</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="detailEditBtn">Edit</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="detailRemindBtn">Remind me</button>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" id="detailDeleteBtn">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- Preferences Modal -->
+  <dialog class="modal confirm-modal" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form id="settingsForm">
+      <div class="modal-header">
+        <h2 id="settingsTitle">Preferences</h2>
+        <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="prefUserName">Display name for greeting</label>
+          <input type="text" id="prefUserName" maxlength="40" placeholder="Hrigarth">
+        </div>
+        <div class="card" style="padding:14px;background:var(--bg-canvas);font-size:13px;color:var(--ink-500);">
+          <strong style="color:var(--forest-900);display:block;margin-bottom:3px;">Storage status</strong>
+          <span id="prefStorageStatus">Checking browser storage…</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary">Save preferences</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Custom Confirm Modal -->
+  <dialog class="modal confirm-modal" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="modal-header">
+      <h2 id="confirmTitle">Are you sure?</h2>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMessage" style="color:var(--ink-500);font-size:14.5px;"></p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmOkBtn">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/search.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
 </html>
