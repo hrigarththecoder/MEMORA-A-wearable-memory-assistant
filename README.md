@@ -9,7 +9,7 @@ A professor changes a deadline while you're still writing down the assignment. B
 
 How MEMORA solves it
 
-ECHO is a magnetic pin that clips to your shirt and pairs with an Android phone. With everyone's permission, you start recording by holding the button. When you hear something important, tap once. The phone bookmarks the words you just heard and turns the recording into a searchable transcript.
+IT is a magnetic pin that clips to your shirt and pairs with an Android phone. With everyone's permission, you start recording by holding the button. When you hear something important, tap once. The phone bookmarks the words you just heard and turns the recording into a searchable transcript.
 
 Later, ask “Did the deadline change?” ECHO would answer from the transcript and show the exact passage so you can check it.
 
