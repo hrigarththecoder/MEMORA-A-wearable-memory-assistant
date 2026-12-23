@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEMORA · Memory timeline</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f6f1;color:#183833;font:16px/1.5 system-ui;margin:0}
+main{max-width:840px;margin:auto;padding:24px 5% 50px;box-sizing:content-box}
+header,section,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-weight:800;letter-spacing:3px;margin-bottom:24px}
+small,time{font-size:13px;color:#516861;letter-spacing:0;font-weight:500}
+header b{color:#107666;font-size:24px}
+section{background:radial-gradient(circle at 85% 20%,#296d5b,transparent 55%),#103d36;color:white;border-radius:24px;padding:32px;position:relative;overflow:hidden}
+section div{z-index:1}
+svg{position:absolute;right:0;top:0;height:100%;width:45%}
+h1{font:normal clamp(32px,6vw,54px) Georgia;margin:6px 0 22px;letter-spacing:-1px}
+label{display:block;margin:12px 0 5px;font-weight:600}
+input,textarea,button,select,dialog,article{font:inherit;color:inherit;border:1px solid #d7e1da;border-radius:14px;background:white;padding:12px 16px}
+input,textarea,select{width:100%}
+button{cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.94)}
+section button,button[type=submit]{background:#c9f39a;color:#123a32;border:none}
+nav{display:flex;gap:8px;margin:20px 0 28px}
+nav button{white-space:nowrap}
+[aria-pressed=true]{background:#164d42;color:white}
+article{align-items:flex-start;margin:12px 0;padding:20px;gap:5px}
+article div{min-width:0;overflow-wrap:anywhere}
+article button{padding:6px 10px;border:none;color:#186050}
+h2,h3,p{margin:5px 0}
+p{white-space:pre-wrap;color:#405953}
+strong{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#146556;margin-right:10px}
+dialog{width:min(92%,430px);padding:24px}
+dialog::backdrop{background:#102e2877}
+footer{margin-top:16px}
+@media(max-width:560px){section{padding:22px}svg{opacity:.3}nav{flex-wrap:wrap}article{flex-wrap:wrap}article div{width:100%}article button{margin-top:8px}header{letter-spacing:1px}}
+</style>
+<main>
+<header><span><b>◉</b> MEMORA</span><small id="status">Saved on this device</small></header>
+<section>
+<svg viewBox="0 0 300 200" aria-hidden="true"></svg>
+<div>Personal notebook<h1>Memory timeline</h1><button id="add">＋ Add memory</button></div>
+</section>
+<nav><input type="search" placeholder="Search your memories…" aria-label="Search memories"><button id="saved" aria-pressed="false">★ Starred</button></nav>
+<footer><h2>Timeline</h2><small id="count" aria-live="polite"></small></footer>
+<div id="list"></div>
+<small>Sample entries are marked Demo. Personal notes stay in this browser.</small>
+<dialog>
+<form>
+<h2>New memory</h2>
+<label for="title">Title</label><input id="title" required maxlength="90" placeholder="Python lecture">
+<label for="category">Category</label><select id="category"><option>Lecture</option><option>Meeting</option><option>Personal</option></select>
+<label for="note">What do you want to remember?</label>
+<textarea id="note" rows="4" required placeholder="The report is due Friday…"></textarea>
+<footer><button type="button" id="cancel">Cancel</button><button type="submit">Save memory</button></footer>
+</form>
+</dialog>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+for(let i=0;i<26;i++){
+  const ring=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+  for(const [k,v] of Object.entries({cx:165,cy:100,rx:52+i*2,ry:76,fill:'none',stroke:'#cdfaab','stroke-opacity':.55,transform:'rotate('+i*7+' 155 100)'})) ring.setAttribute(k,v);
+  $('svg').append(ring);
+}
+const key='memora.v1';
+let entries=[
+ {title:'Python assignment',category:'Lecture',note:'Report due Friday. The demo is still on Monday.',star:true},
+ {title:'APEX design review',category:'Meeting',note:'Test the race map on a smaller phone before the next demo.'},
+ {title:'A thought for the commute',category:'Personal',note:'Sketch a magnetic clip for the MEMORA prototype.'}
+].map((item,i)=>({...item,demo:true,date:Date.now()-(i+1)*3600000}));
+function warn(){ $('#status').textContent='Session only · saving unavailable' }
+try{entries=JSON.parse(localStorage.getItem(key))??entries}catch{warn()}
+function persist(){
+  try{localStorage.setItem(key,JSON.stringify(entries))}catch{warn()}
+  render();
+}
+let starred=false;
+function render(){
+  const query=$('input').value.trim().toLowerCase();
+  const matches=entries.filter(e=>(!starred||e.star)&&[e.title,e.category,e.note].join(' ').toLowerCase().includes(query));
+  $('#count').textContent=matches.length+' of '+entries.length;
+  $('#list').textContent=matches.length?'':entries.length?'No matches. Try changing your filters.':'Add your first memory above.';
+  for(const e of matches){
+    const card=document.createElement('article');
+    card.innerHTML='<div><strong></strong><time></time><h3></h3><p></p></div><button></button><button>Delete</button>';
+    const [category,time,title,note,star,remove]=card.querySelectorAll('strong,time,h3,p,button');
+    category.textContent=e.category+(e.demo?' · Demo':'');
+    time.textContent=new Date(e.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+    title.textContent=e.title;
+    note.textContent=e.note;
+    star.textContent=e.star?'★ Unstar':'☆ Star';
+    star.onclick=()=>{e.star=!e.star;persist()};
+    remove.onclick=()=>{if(confirm('Delete “'+e.title+'”?')){entries=entries.filter(item=>item!==e);persist()}};
+    $('#list').append(card);
+  }
+}
+$('input').oninput=render;
+$('#saved').onclick=()=>{
+  starred=!starred;
+  $('#saved').setAttribute('aria-pressed',starred);
+  render();
+};
+$('#add').onclick=()=>$('dialog').showModal();
+$('#cancel').onclick=()=>$('dialog').close();
+$('form').onsubmit=event=>{
+  event.preventDefault();
+  const title=$('#title').value.trim(),note=$('#note').value.trim();
+  if(!title||!note)return alert('Enter a title and a note.');
+  entries.unshift({title,note,category:$('#category').value,date:Date.now()});
+  $('input').value='';
+  if(starred)$('#saved').click();
+  $('form').reset();
+  $('dialog').close();
+  persist();
+};
+render();
+</script>
+</html>
